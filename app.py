@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import wave
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 MODEL_SIZE = os.getenv("WHISPER_MODEL", "base")          # base / small / medium / large-v3
 CHUNK_SECONDS = int(os.getenv("CHUNK_SECONDS", "600"))   # split audio into 10-minute chunks
@@ -30,6 +32,7 @@ MAX_RETRIES = int(os.getenv("MAX_RETRIES", "2"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
 
 _model = None
+_model_lock = threading.Lock()
 
 
 class AudioError(Exception):
@@ -40,10 +43,11 @@ class AudioError(Exception):
 def get_model():
     """Load the model once and reuse it; loading is the slow part."""
     global _model
-    if _model is None:
-        from faster_whisper import WhisperModel
-        _model = WhisperModel(MODEL_SIZE, device="auto", compute_type="int8",
-                              num_workers=MAX_CONCURRENT_JOBS)
+    with _model_lock:   # two jobs starting together must not load the model twice
+        if _model is None:
+            from faster_whisper import WhisperModel
+            _model = WhisperModel(MODEL_SIZE, device="auto", compute_type="int8",
+                                  num_workers=MAX_CONCURRENT_JOBS)
     return _model
 
 
@@ -74,16 +78,18 @@ def split_into_chunks(wav: Path, workdir: Path, duration: float):
     if duration <= CHUNK_SECONDS:
         return [(wav, 0.0)]
     pattern = workdir / "chunk_%04d.wav"
-    subprocess.run(["ffmpeg", "-y", "-i", str(wav), "-f", "segment",
-                    "-segment_time", str(CHUNK_SECONDS), "-c", "copy", str(pattern)],
-                   capture_output=True, check=True)
+    result = subprocess.run(["ffmpeg", "-y", "-i", str(wav), "-f", "segment",
+                             "-segment_time", str(CHUNK_SECONDS), "-c", "copy", str(pattern)],
+                            capture_output=True)
+    if result.returncode != 0:
+        raise AudioError("Could not split audio into chunks.")
     # Use each chunk's real length for the offset: ffmpeg cuts close to, but not
     # exactly at, CHUNK_SECONDS, so i * CHUNK_SECONDS would drift.
-    result, offset = [], 0.0
+    chunks, offset = [], 0.0
     for chunk in sorted(workdir.glob("chunk_*.wav")):
-        result.append((chunk, offset))
+        chunks.append((chunk, offset))
         offset += get_duration(chunk)
-    return result
+    return chunks
 
 
 def load_wav(path: Path) -> np.ndarray:
@@ -190,7 +196,7 @@ async def transcribe_sync(file: UploadFile = File(...)):
     """Sync: waits and returns the result directly. Meant for short clips."""
     path = await save_upload(file)
     try:
-        return transcribe_file(path)
+        return await run_in_threadpool(transcribe_file, path)
     except AudioError as e:
         raise HTTPException(400, str(e))
     finally:
