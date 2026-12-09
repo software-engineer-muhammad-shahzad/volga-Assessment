@@ -1,0 +1,47 @@
+{
+  "language": "en",
+  "duration": 30.81,
+  "text": "Hello, and welcome to this short test of the transcription pipeline. This audio file was created to check that the service can turn speech into text. Today we will talk about three things. First, the system accepts audio files in different formats, such as WAV and MP3. Second, it converts the audio into text using an open source speech model. Third, it returns the transcript with a start time and an end time for every segment. If you can read these words in the output, the pipeline is working correctly. Thank you for listening.",
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 4.32,
+      "text": "Hello, and welcome to this short test of the transcription pipeline."
+    },
+    {
+      "start": 4.32,
+      "end": 8.72,
+      "text": "This audio file was created to check that the service can turn speech into text."
+    },
+    {
+      "start": 8.72,
+      "end": 10.8,
+      "text": "Today we will talk about three things."
+    },
+    {
+      "start": 10.8,
+      "end": 16.24,
+      "text": "First, the system accepts audio files in different formats, such as WAV and MP3."
+    },
+    {
+      "start": 16.24,
+      "end": 20.64,
+      "text": "Second, it converts the audio into text using an open source speech model."
+    },
+    {
+      "start": 20.64,
+      "end": 25.04,
+      "text": "Third, it returns the transcript with a start time and an end time for every segment."
+    },
+    {
+      "start": 25.04,
+      "end": 29.44,
+      "text": "If you can read these words in the output, the pipeline is working correctly."
+    },
+    {
+      "start": 29.44,
+      "end": 30.81,
+      "text": "Thank you for listening."
+    }
+  ]
+}
